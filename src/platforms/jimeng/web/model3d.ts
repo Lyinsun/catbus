@@ -110,7 +110,7 @@ export class Web {
 
   /** 网页登录态对应的用户：passport 的账号信息接口。 */
   async me(): Promise<{ id: string; name: string | null }> {
-    const path = '/passport/web/account/info/'
+    const path = '/passport/account/info/v2/'
     const res = await this.http.request({
       method: 'GET',
       url: ORIGIN + path,
@@ -351,7 +351,11 @@ export function parseModelOptions(catalog: Json): ModelOptions[] {
         min_images: g.images?.min_images ?? null,
         max_images: g.images?.max_images ?? null,
         geometry: { values: valuesOf(g.geometry_quality), default: defaultOf(g.geometry_quality) },
-        texture: { values: valuesOf(g.texture_quality), default: defaultOf(g.texture_quality) },
+        // 照网页版：PBR 材质下没有面板默认值时取 default_when_textured
+        texture: {
+          values: valuesOf(g.texture_quality),
+          default: g.texture_quality?.panel_default || (defaultOf(g.material) === 'pbr' ? g.texture_quality?.default_when_textured : null) || g.texture_quality?.default_value || null,
+        },
         material: { values: valuesOf(g.material), default: defaultOf(g.material) },
         format: { values: valuesOf(g.output_format), default: defaultOf(g.output_format) },
         prompt: { allowed: Boolean(g.prompt) && !forbidden.includes('prompt'), max_chars: g.prompt?.max_prompt_chars ?? null },

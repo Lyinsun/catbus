@@ -66,7 +66,7 @@ function route(p: PreparedRequest): HttpResponse {
   if (u.host === 'tos.example.com') return json({ code: 2000, message: 'Success' })
   if (u.host === 'cdn.example.com') return fakeResponse(new TextEncoder().encode(`file:${u.pathname}`))
   switch (u.pathname) {
-    case '/passport/web/account/info/':
+    case '/passport/account/info/v2/':
       return json({ message: 'success', data: { user_id_str: '1001', screen_name: '即梦用户' } })
     case '/commerce/v1/benefits/user_credit':
       return json({ ret: '0', data: { credit: { gift_credit: 0, purchase_credit: 0, vip_credit: credit } } })
@@ -173,6 +173,11 @@ describe('jimeng model：签名与请求体', () => {
     expect(models[0]!.modes.i23d).toMatchObject({ required_views: ['front'], max_images: 6, texture: { default: 'detailed' }, format: { values: ['glb', 'obj', 'fbx'] }, prompt: { allowed: false } })
   })
 
+  it('PBR 材质下贴图质量没有面板默认值时取 default_when_textured（照网页版）', () => {
+    const cat = { model_list: [{ model_req_key: 'm', options: { support_mode_list: ['i23d'], i23d: { material: { values: ['shaded', 'pbr'], default_value: 'pbr' }, texture_quality: { values: ['standard', 'detailed'], default_when_textured: 'standard' } } } }] }
+    expect(parseModelOptions(cat)[0]!.modes.i23d!.texture.default).toBe('standard')
+  })
+
   it('生成记录归一化：主文件 + OBJ 附属文件，状态 succeeded', () => {
     const t = normalizeTask(doneHistory()['77001'] as never)
     expect(t).toMatchObject({ id: '77001', submit_id: 'sub-1', status: 'succeeded', model: 'dreamina_seed3d_3_0', mode: 'i23d', format: 'obj', cost: null, error: null })
@@ -190,7 +195,7 @@ describe('jimeng model：命令', () => {
     expect(r.env.data).toMatchObject({ account: 'a', current: true, user: { id: '1001', name: '即梦用户' } })
     const saved = JSON.parse(readFileSync(join(home.dir, 'auth/jimeng/web/a.json'), 'utf8'))
     expect(saved.scopes.web.cookies.map((c: { name: string }) => c.name)).toEqual(['sessionid', 'sid_tt', 'uid_tt'])
-    expect(calls.map((c) => c.url.pathname)).toEqual(['/passport/web/account/info/'])
+    expect(calls.map((c) => c.url.pathname)).toEqual(['/passport/account/info/v2/'])
     expect(calls[0]!.cookies).toContainEqual(['sessionid', 'fake-session'])
   })
 
