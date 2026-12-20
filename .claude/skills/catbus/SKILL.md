@@ -38,7 +38,7 @@ catbus（猫巴士）是一个命令行工具，用**同一套命令、同一种
 | X | `x` | `twitter` | 推文 | cookie | [platforms/x.md](platforms/x.md) |
 | YouTube | `youtube` | `yt` | 视频 | 读取免登录，账号操作要 cookie | [platforms/youtube.md](platforms/youtube.md) |
 | 12306 铁路 | `12306` | — | 车次 | 免登录 | [platforms/12306.md](platforms/12306.md) |
-| 即梦 | `jimeng` | `dreamina` | 作品 | 浏览器授权（只管 dreamina 的登录态） | [platforms/jimeng.md](platforms/jimeng.md) |
+| 即梦 | `jimeng` | `dreamina` | 作品 | 浏览器授权（dreamina 的登录态）；3D 生成另导入网页 cookie | [platforms/jimeng.md](platforms/jimeng.md) |
 | 猫眼演出 | `maoyan` | — | 演出项目 | 查询免登录，余票需扫码登录 | [platforms/maoyan.md](platforms/maoyan.md) |
 | M-Team | `mteam` | `mt` `m-team` `mantou` | 种子资源 | 官方 API Key、账密（邮箱 / TOTP 两步验证） | [platforms/mteam.md](platforms/mteam.md) |
 | Discord | `discord` | — | 消息 | 扫码（默认）、账密、凭证导入 | [platforms/discord.md](platforms/discord.md) |

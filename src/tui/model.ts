@@ -8,7 +8,7 @@ import { PLATFORMS } from '../platforms/index.js'
 /** 界面里能运行的动作（AGENTS 4.13）。其余命令只显示等价的 CLI 命令。 */
 export const READ_ACTIONS: ReadonlySet<string> = new Set([
   'get', 'list', 'search', 'related', 'media', 'items', 'replies', 'categories', 'suggest', 'hot', 'count', 'history',
-  'status', 'price', 'likes', 'collects', 'reposts', 'followers', 'following', 'rank', 'gifts', 'products', 'replays', 'subtitles', 'stats',
+  'status', 'price', 'likes', 'collects', 'reposts', 'followers', 'following', 'rank', 'gifts', 'products', 'replays', 'subtitles', 'stats', 'options',
 ])
 
 /** 登录方式的中文名（登录页的选项、账号页的方式列）。 */

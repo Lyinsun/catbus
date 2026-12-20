@@ -215,9 +215,28 @@ export interface Account {
 export interface File {
   path: string
   /** `data` 是 `item download --meta` 写出的帖子信息与评论（ExportDoc，见 core/export.ts）。 */
-  type: 'image' | 'video' | 'audio' | 'torrent' | 'data'
+  type: 'image' | 'video' | 'audio' | 'torrent' | 'model' | 'data'
   url: string | null
   size: number
+}
+
+/** 即梦 3D 生成任务（AGENTS 6.2 扩展类型）。 */
+export interface Model3D {
+  id: string
+  submit_id: string | null
+  url: string | null
+  status: 'queued' | 'generating' | 'succeeded' | 'failed'
+  model: string | null
+  mode: string | null
+  format: string | null
+  prompt: string | null
+  images: { uri: string; view: string }[]
+  cost: number | null
+  created_at: string | null
+  finished_at: string | null
+  cover: string | null
+  files: { name: string; url: string }[]
+  error: string | null
 }
 
 export interface Subtitle {
@@ -353,7 +372,7 @@ export interface Transfer {
 export const OUTPUT_TYPES = new Set([
   'User', 'Item', 'Comment', 'Folder', 'Series', 'Category', 'Keyword', 'Topic', 'Poi', 'Live', 'Event', 'Gift',
   'Rank', 'Conversation', 'Message', 'Notice', 'NoticeCount', 'Media', 'AuthStatus', 'Account', 'File', 'Subtitle',
-  'Danmaku', 'Vote', 'Order', 'Coupon', 'Station', 'Ticket', 'Stop', 'Fare', 'Transfer', 'Torrent', 'BonusRecord',
+  'Danmaku', 'Vote', 'Order', 'Coupon', 'Station', 'Ticket', 'Stop', 'Fare', 'Transfer', 'Torrent', 'BonusRecord', 'Model3D',
 ])
 
 /** 归一化对象上挂平台原始对象，`--raw` 时用它替换。JSON 序列化会忽略 symbol 键。 */

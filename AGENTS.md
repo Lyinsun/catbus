@@ -38,7 +38,7 @@
 ## 2. 范围
 
 - 目前支持第 3 节的 16 个平台。Discord `discord` 使用 macOS 桌面协议（`pc` 端），其余平台使用 `web` 端（见 4.3）。
-- `jimeng` 不调用平台接口，只保存和切换即梦官方 CLI `dreamina` 的登录态，是第 1 节「只需要 Node」「支持全部目标系统」的例外：需要另外安装 `dreamina`，只支持 macOS（见 5.6）。`youtube` 的 `item publish` / `item delete` 同样是「只需要 Node」的例外，需要本机的 Chromium（见 5.7）。
+- `jimeng` 主要保存和切换即梦官方 CLI `dreamina` 的登录态，是第 1 节「只需要 Node」「支持全部目标系统」的例外：需要另外安装 `dreamina`，只支持 macOS（见 5.6）。`dreamina` 没有的 3D 生成（Seed3D 等）由 catbus 直接调即梦网页版接口（`model` 命令，见 4.7、5.6），用单独导入的网页登录态（`--scope web`），不依赖 `dreamina`。`youtube` 的 `item publish` / `item delete` 同样是「只需要 Node」的例外，需要本机的 Chromium（见 5.7）。
 - 矩阵里的 ○（平台有这个概念、上游没有的能力）只占位：注册为 planned，执行时返回 NOT_IMPLEMENTED，有需要时再实现。移植中发现矩阵与上游不符（上游其实没有、或只是占位）的能力，按上游实际情况标为 ○ 或 ◐，以 `docs/capabilities.md` 为准。
 - 新平台开始移植时，先把平台 id、别名、`item` 叫法等登记到第 3 节、4.2 和 4.5，再进注册表；在那之前 `catbus <平台>` 是未知平台（`USAGE`）。
 - 改规范先改本文件，再写代码。
@@ -59,7 +59,7 @@
 | x | XApis | `x_apis/x_api.py`、`x_apis/x_write_api.py`、`x_apis/login_api.py` |
 | 12306 | （无上游仓库，直接对接 12306 官方公开接口） | `https://kyfw.12306.cn`（接口端点见 `src/platforms/12306/UPSTREAM`） |
 | youtube | （无上游仓库，直接对接 YouTube web 端的 InnerTube 接口） | `https://www.youtube.com/youtubei/v1/`（接口端点见 `src/platforms/youtube/UPSTREAM`） |
-| jimeng | （无上游仓库，封装即梦官方 CLI `dreamina` 的登录态） | `dreamina` 的子命令与钥匙串项（见 `src/platforms/jimeng/UPSTREAM`、5.6） |
+| jimeng | （无上游仓库，封装即梦官方 CLI `dreamina` 的登录态；3D 生成直接对接即梦网页版接口） | `dreamina` 的子命令与钥匙串项、`https://jimeng.jianying.com/mweb/v1/*`（见 `src/platforms/jimeng/UPSTREAM`、5.6） |
 | maoyan | （无上游仓库，直接对接猫眼演出公开接口） | `https://yanchu.maoyan.com`、`https://m.dianping.com`（接口端点见 `src/platforms/maoyan/UPSTREAM`） |
 | mteam | （无上游仓库，直接对接 M-Team 官方 API） | `https://api.m-team.cc/api`（来源与验证范围见 `src/platforms/mteam/UPSTREAM`） |
 | discord | discord-cli（本地 Python 上游） | `discord_cli/api.py`、`fidelity.py`、`gateway.py`、`remote_auth.py`（来源和摘要见 `src/platforms/discord/UPSTREAM`） |
@@ -76,7 +76,7 @@
 - `references/` 不进入本仓库的版本控制，它们各自是独立的 git 仓库。
 - 每个平台的移植基于哪个上游 commit，记录在 `src/platforms/<p>/UPSTREAM`。
 - 没有上游仓库的平台（`12306`、`maoyan`、`youtube`）直接对接官方接口：`UPSTREAM` 记录对接的服务端点与接口说明；离线测试不采用 Python 对拍（golden），改用基于真实响应裁剪的 fixture，通过 `mockSender` / `fakeResponse` 回放测试。
-- `jimeng` 平台没有上游仓库，也不发 HTTP 请求：`UPSTREAM` 记录验证过的 `dreamina` 版本、用到的子命令和钥匙串项；离线测试替换 `dreamina` 子进程和钥匙串读写（`tests/jimeng.test.ts`）。
+- `jimeng` 平台没有上游仓库：`UPSTREAM` 记录验证过的 `dreamina` 版本、用到的子命令和钥匙串项，以及 3D 生成用到的网页版接口；离线测试替换 `dreamina` 子进程和钥匙串读写（`tests/jimeng.test.ts`），3D 生成用假 cookie 与合成响应，通过 `mockSender` / `fakeResponse` 校验请求和输出（`tests/jimeng-model.test.ts`）。
 - `mteam` 平台通过官方 API Key 或网页账密登录的令牌调用接口，无 Python 上游；离线测试使用假凭证与合成响应，通过 `mockSender` / `fakeResponse` 校验请求和输出，不保存真实账号数据。
 
 ## 4. 命令规范
@@ -193,7 +193,7 @@ catbus xianyu item get <id> -e app           # app 端尚未实现：NOT_IMPLEME
 | taobao | 商品 |
 | jd | 商品 SKU |
 | youtube | 视频 |
-| jimeng | 作品（目前没有 item 命令） |
+| jimeng | 作品（目前没有 item 命令；3D 生成用扩展 resource `model`） |
 | maoyan | 演出项目 |
 | mteam | 种子资源（输出 Torrent，含统一 Item 字段及 PT 元数据） |
 | discord | 消息（使用 `msg` 词表） |
@@ -246,6 +246,11 @@ catbus xianyu item get <id> -e app           # app 端尚未实现：NOT_IMPLEME
 | discord | `reaction list <conversation> <message> <emoji>` / `reaction add <conversation> <message> <emoji>` / `reaction delete <conversation> <message> <emoji>` / `reaction clear <conversation> <message> [<emoji>]` | 反应用户列表、加反应、移除反应（`--user-id` 可指定用户，确认）、清空单类或全部反应（确认） | User[] / `{id}` |
 | discord | `friend add <target>` / `friend delete <user>` / `friend accept <user>` / `friend block <user>` / `friend unblock <user>` | 按 ID 或用户名添加好友，其余按 ID 操作；移除好友需确认 | `{id}` |
 | discord | `attachment download <url>` / `gateway get` / `gateway listen` | 下载附件（`--dir`、`--overwrite`）、Gateway 发现、流式接收 Gateway 事件（`--events`） | `{path filename size}` / `{url}` / `{event data}` |
+| jimeng | `auth login --method cookie --scope web --cookie <str\|@file\|->` | 导入即梦网页版（jimeng.jianying.com）的登录 cookie（至少要有 `sessionid`），写进账号凭证的 `scopes.web`；在线校验后，账号里已有 dreamina 登录态时要求是同一个即梦用户。`model` 命令只用这份登录态：dreamina 的 OAuth 会话调不了网页版的生成接口（3018 permission denied） | Account |
+| jimeng | `model create --image <图片>... [--view front\|back\|left\|right\|top\|bottom ...] [--prompt <文字>] [--model <模型>] [--geometry <精度>] [--texture <贴图质量>] [--material <材质>] [--format glb\|obj\|fbx\|usdz\|stl] [--wait] [--timeout <秒>] [--dir <目录>] [--overwrite] [--preview]` | 图生 3D（网页版「3D 生成」，默认模型 Seed3D 3.0）：上传 1~6 张同一主体的多视角图，提交生成。`--view` 依次对应每张图的视角，不给时按 front、back、left、right、top、bottom 的顺序；`--geometry` / `--texture` / `--material` / `--format` 的取值来自 `model options`，不给时用模型的默认值。默认提交后立即返回；`--wait` 轮询到结束，再给 `--dir` 时下载模型文件。私有选项 `--preview` 读模型目录校验参数、补默认值，打印将要提交的 `base_req`，不上传、不提交、不扣积分（输出 `{preview model images[{path view size}] base_req credit}`）；全局的 `--dry-run` 照常只做本地检查。积分取提交前后的余额差，写进 `cost` | Model3D |
+| jimeng | `model options` | 可用的 3D 模型和每个模型在图生 3D 下的参数取值（`get_common_config`） | `{key name default modes{i23d{views required_views min_images max_images geometry texture material format prompt}}}[]` |
+| jimeng | `model get <task>` | 查询一个 3D 任务（`<task>` 是 `model create` 输出的 `id` 或 `submit_id`） | Model3D |
+| jimeng | `model download <task> [--dir <目录>] [--overwrite]` | 下载生成的模型文件：主文件为 `jimeng_<id>.<格式>`，OBJ 等多文件格式的贴图、材质按原相对路径放进 `jimeng_<id>/` | File[] |
 | mteam | `auth login [--api-key-file <文件> \| --api-key-stdin]` | 官方 API Key 登录，默认 `--method apikey`；TTY 下省略选项时隐藏输入。凭证写入 `scopes.main.tokens.api_key`，不接受命令行明文 Key | Account |
 | mteam | `auth login --method password --username <name> --password-stdin [--email <邮箱>] [--code <验证码>]` | 网页账密登录（`/login`，请求带网页前端的 HMAC 签名）。新设备要两步验证（code 1001）：邮箱方式先用 `--email` 让站点发码，非 TTY 下保存中间态（10 分钟有效，不含密码）后返回 `{sent, verify}`，再带 `--code` 重新执行一次（密码仍从 stdin 读）；TOTP 方式直接带 `--code`。凭证写入 `scopes.main.tokens` 的 `auth`（JWT）、`did`、`visitor_id`；站内信只支持这种登录 | Account |
 | mteam | `item search <kw>` / `feed list` `[--mode normal\|movie\|tvshow\|music\|anime\|adult] [--category <id>] [--free] [--order-by date\|size\|seeders\|leechers\|name] [--asc]` | 资源搜索 / 浏览，默认综合区 normal；`--free` 只看免费资源；私有选项 `--order-by` 按字段排序（默认降序，`--asc` 升序；站点置顶的资源总在最前）；沿用 `--limit` / `--cursor` / `--all`。`feed list` 表示浏览最新资源，`item list` 仍保留“自己的投稿”语义 | Torrent[] |
@@ -551,7 +556,7 @@ catbus xianyu item get <id> -e app           # app 端尚未实现：NOT_IMPLEME
 - **不另写业务**：平台、命令、参数、选项、登录要求、状态全部读注册表，新增平台或命令时界面自动出现，不手写菜单。命令在进程内调用，不起子进程，也不解析自己输出的 JSON。
   - **执行只有一份规则**：校验、身份解析、凭证落盘都在 `src/cli/dispatch.ts`；`src/cli/exec.ts` 的 `prepare` / `invoke` 按 `runPlatform` 的顺序调用同一批函数，界面只经它运行命令。给 `runPlatform` 加一步检查或加工时，写成 `dispatch.ts` 里的导出函数，并在 `exec.ts` 里补上同一步，界面就跟着生效；`tests/exec.test.ts` 会检查两边一致，漏了会失败。
   - **新增动作**：界面按动作名判断能不能运行（白名单，见下一条）。新增的只读动作加进 `src/tui/model.ts` 的 `READ_ACTIONS` 和下一条的列表；不加的话命令在界面里显示为 `○`、只给出等价命令，不会被误运行。
-- **能在界面里运行的命令**：读取类（动作是 `get` `list` `search` `related` `media` `items` `replies` `categories` `suggest` `hot` `count` `history` `status` `price` `likes` `collects` `reposts` `followers` `following` `rank` `gifts` `products` `replays` `subtitles` `stats`）、长连接的 `listen`，以及账号管理（`auth login` `auth use` `auth logout` `auth status`，在账号页里做）。其余命令（写入、成对动作、`delete`、`publish`、`download`、`upload`、`send`、`coin`、`triple`、`start`、`stop`、`revoke`、`read`）在命令栏里显示为 `○`，选中时显示等价的 CLI 命令，不能在界面里执行。这样 4.11 的危险操作确认不需要在 TUI 里重做。
+- **能在界面里运行的命令**：读取类（动作是 `get` `list` `search` `related` `media` `items` `replies` `categories` `suggest` `hot` `count` `history` `status` `price` `likes` `collects` `reposts` `followers` `following` `rank` `gifts` `products` `replays` `subtitles` `stats` `options`）、长连接的 `listen`，以及账号管理（`auth login` `auth use` `auth logout` `auth status`，在账号页里做）。其余命令（写入、成对动作、`delete`、`publish`、`download`、`upload`、`send`、`coin`、`triple`、`start`、`stop`、`revoke`、`read`）在命令栏里显示为 `○`，选中时显示等价的 CLI 命令，不能在界面里执行。这样 4.11 的危险操作确认不需要在 TUI 里重做。
 - **登录在界面里完成**（5.3 的流程不变）：二维码画在界面里（黑码白底，固定色，不随主题；放不下时提示并可按 `o` 用系统图片查看器打开 `cache/<p>/qrcode.png`；手机已扫码、还没确认时，二维码下面的「等待扫码和确认」换成绿色的 ✓ 和平台的提示，换了新二维码时恢复），短信验证码、密码（隐藏输入）、人机验证和浏览器授权（`oauth`）的链接、cookie 导入都在界面里输入；平台在提问前打的说明（发往哪个手机号、待选账号列表）显示在提问上方。
   - **登录页的表单读注册表**：`auth login` 的选项里，这个登录方式能用的都列出来，文本可填、开关可切，不手写。选项属于哪种登录方式，看说明末尾的标注，例如 `手机号（sms）`、`记住设备（sms / password）`；不标注的对所有方式显示。所以平台或词表新增登录选项时，**说明末尾标上适用的登录方式**，界面就自动出现。不进表单的只有：`--method`、`--scope`（登录页有单独的两行），分步登录用的 `--code`、`--user`（界面里一步完成，由 handler 提问），以及名字以 `-stdin` 结尾的（界面里由 handler 提问）。
   - **实现**：`core/login.ts` 提供 `LoginUi` 钩子（`setLoginUi`）：二维码、已扫码、浏览器链接、提问、是否可交互五处走钩子，CLI 里默认走 stderr 和 readline，TUI 里换成界面。平台在扫码登录里查到「已扫码、等确认」时一律调用 `qrcodeScanned(ctx[, 说明])`，不要自己写日志（见 5.3 的 `qrcode`）。平台的登录流程里要用户输入时一律用 `core/login.ts` 的 `interactive()` / `prompt()`，要用户打开链接时用 `showLink()`，**不要直接读 `process.stdin`、不要自己开 readline**：直接读的在界面里收不到输入。非交互分支（管道喂验证码）可以读 stdin，但要先判断 `interactive()`。
@@ -714,6 +719,7 @@ browser = "/path/to/chromium"     # WebAuthn 用的本地 Chromium（见 5.10）
 有的平台已经有官方 CLI，生成、查询等能力直接用官方 CLI 更合适，catbus 只补上它缺少的多账号管理。目前只有 `jimeng`（即梦官方 CLI `dreamina`）。
 
 - **范围**：只注册 `auth` 命令（`login`、`status`，以及 core 提供的 `list`、`use`、`logout`），不注册 item 等业务命令；业务操作由用户直接运行官方 CLI。
+  - 例外：官方 CLI 没有、只有网页版才有的能力，catbus 直接调网页版接口实现，用 `auth login --method cookie --scope web` 导入的网页登录态（存进 `scopes.web.cookies`，与外部 CLI 的登录态互不影响；`auth use` 时没有外部 CLI 登录态的账号只警告、不改外部存储）。目前只有 `jimeng` 的 3D 生成（`model` 命令，见 4.7）。
 - **存储**：外部 CLI 自己的登录态存放位置（`dreamina` 是 macOS 钥匙串里的一项：service `dreamina`，account `byted_cli_user_token`）同一时间只有一个账号。catbus 把这一项的原值存进对应账号凭证的 `scopes.main.tokens.keyring`，凭证文件仍只由 core 读写（5.4）。
 - **当前账号与外部登录态一致**：`auth use` 通过端的 `use` 钩子把目标账号的登录态写回外部存储，之后直接运行官方 CLI 就是这个账号。`auth login`、`auth status` 会临时占用外部存储，结束时（包括失败）切回 `_current` 指向的账号。
 - **刷新回写**：外部 CLI 会自己刷新 token、改写外部存储。catbus 每次改写外部存储前，先按外部存储里的用户 id 找到所属账号，把最新值存回该账号的凭证。外部存储里的用户不属于任何账号时，在 stderr 警告它会被覆盖。
@@ -838,6 +844,7 @@ stdout 只输出结果。日志、提示、进度、二维码一律输出到 std
 | User | `id name handle avatar url bio stats{followers following items likes}` |
 | Item | `id kind url title text author:UserRef created_at cover media:Media[] stats{views likes comments collects shares} price:Price\|null status\|null` |
 | Torrent | Item 的全部字段（`kind: torrent`），另有 `size file_count category_id seeders leechers completed discount`；大小为字节，计数为整数或 null，优惠为站点代码或 null |
+| Model3D | `id submit_id url status model mode format prompt images cost created_at finished_at cover files[{name url}] error`：即梦 3D 生成任务。`id` 是生成记录 ID，`status` 为 `queued` `generating` `succeeded` `failed`；`images` 是输入图 `[{uri view}]`；`cost` 是消耗的积分（整数，没有时为 null）；`files` 是模型文件和多文件格式的附属文件（`name` 为相对路径）；失败时 `error` 是平台给的原因，否则为 null |
 | BonusRecord | `id time type before after change user:UserRef\|null note url`：PT 站魔力值明细的一条；`before` / `after` / `change` 为数字（变化量带符号），站点不提供时为 null；`url` 为相关链接，没有时为 null |
 | Comment | `id item_id parent_id author:UserRef text media:Media[] created_at stats{likes replies}` |
 | Folder / Series | `id name count url` |
@@ -908,7 +915,7 @@ stdout 只输出结果。日志、提示、进度、二维码一律输出到 std
 | 字段 | 取值 |
 |---|---|
 | Item.kind | `video` `image` `text` `article` `goods` `torrent` |
-| File.type | `image` `video` `audio` `torrent` `data`（`item download --meta` 写出的 ExportDoc，见 4.9「下载」） |
+| File.type | `image` `video` `audio` `torrent` `model`（3D 模型及其附属文件）`data`（`item download --meta` 写出的 ExportDoc，见 4.9「下载」） |
 | Item.status | `published` `reviewing` `rejected` `private` `draft`；商品另有 `on_sale` `sold` `off_shelf`。只有自己的内容和商品才有，其余为 null |
 | Media.type | `image` `video` `audio` |
 | Live.status | `live` `offline` |

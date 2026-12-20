@@ -78,7 +78,7 @@ describe('注册表', () => {
       x: ['article delete', 'article publish'],
       youtube: ['channel create'],
       '12306': ['route get', 'station search', 'ticket price', 'ticket search', 'transfer search'],
-      jimeng: [],
+      jimeng: ['model create', 'model download', 'model get', 'model options'],
       maoyan: [],
       mteam: ['bonus get', 'bonus history', 'exam get', 'seed list', 'seed stats'],
       discord: [

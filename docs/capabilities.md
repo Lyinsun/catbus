@@ -21,12 +21,12 @@
 | qrcode | ✓ | ✓ |  | ✓ | ✓ |  | ✓ |  | ✓ |  |  |  |  | ✓ |  | ✓ |
 | sms | ✓ | ✓ |  | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |  |  |  |
 | password |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |  | ✓ | ✓ |
-| cookie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ |  |  |
+| cookie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |
 | oauth |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | apikey |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | token |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |
 | 默认 | qrcode | qrcode | cookie | qrcode | qrcode | cookie | qrcode | cookie | qrcode | cookie | cookie | — | oauth | qrcode | apikey | qrcode |
-| 子站点 | creator |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 子站点 | creator |  |  |  |  |  |  |  |  |  |  |  | web |  |  |  |
 
 ## auth
 
@@ -352,5 +352,6 @@
 | x | `article publish` ✓ · `article delete` ✓ |
 | youtube | `channel create` ✓ |
 | 12306 | `station search` ✓ · `ticket search` ✓ · `ticket price` ✓ · `route get` ✓ · `transfer search` ✓ |
+| jimeng | `model create` ✓ · `model options` ✓ · `model get` ✓ · `model download` ✓ |
 | mteam | `seed list` ✓ · `seed stats` ✓ · `exam get` ✓ · `bonus get` ✓ · `bonus history` ✓ |
 | discord | `msg get` ✓ · `msg update` ✓ · `msg purge` ✓ · `msg typing` ✓ · `msg pins` ✓ · `msg pin` ✓ · `msg unpin` ✓ · `account settings` ✓ · `device register` ✓ · `guild list` ✓ · `guild get` ✓ · `guild leave` ✓ · `channel list` ✓ · `channel get` ✓ · `channel create` ✓ · `channel update` ✓ · `channel delete` ✓ · `reaction list` ✓ · `reaction add` ✓ · `reaction delete` ✓ · `reaction clear` ✓ · `friend add` ✓ · `friend delete` ✓ · `friend accept` ✓ · `friend block` ✓ · `friend unblock` ✓ · `attachment download` ✓ · `gateway get` ✓ · `gateway listen` ✓ |

@@ -1,10 +1,13 @@
 import { endpointFlag, getCurrent, listAccounts, readCredential } from '../../../core/auth-store.js'
 import { CatbusError } from '../../../core/errors.js'
-import { finishLogin, freshCredential, showLink } from '../../../core/login.js'
+import { cookieCredential, finishLogin, freshCredential, showLink } from '../../../core/login.js'
 import * as n from '../../../core/normalize.js'
 import type { HandlerContext } from '../../../core/registry.js'
 import type { Account, AuthStatus, Credential } from '../../../core/schemas.js'
 import { currentUser, keyringUser, requestLogin, sys, waitLogin } from './dreamina.js'
+import { Web } from './model3d.js'
+
+export { modelCreate, modelDownload, modelGet, modelOptions } from './model.js'
 
 type Ctx = HandlerContext
 
@@ -51,6 +54,7 @@ async function activateCurrent(ctx: Ctx): Promise<void> {
 }
 
 export async function authLogin(ctx: Ctx): Promise<Account> {
+  if (ctx.options.method === 'cookie' || ctx.options.scope === 'web') return loginWebCookie(ctx)
   await syncBack(ctx)
   try {
     const request = await requestLogin()
@@ -74,9 +78,52 @@ export async function authLogin(ctx: Ctx): Promise<Account> {
   }
 }
 
+/**
+ * 网页版登录态（`--method cookie --scope web`）：导入到已有账号的 scopes.web，3D 生成用它（AGENTS 4.7、5.6）。
+ * 账号里已有 dreamina 登录态时，要求是同一个即梦用户。
+ */
+async function loginWebCookie(ctx: Ctx): Promise<Account> {
+  if (ctx.options.method !== 'cookie') throw new CatbusError('USAGE', '网页版登录态只能用 cookie 导入', { hint: 'catbus jimeng auth login --method cookie --scope web --cookie @<cookie 文件>' })
+  const imported = cookieCredential(ctx, '.jianying.com')
+  const cookies = imported.scopes.main!.cookies
+  if (!cookies.some((c) => c.name === 'sessionid' || c.name === 'sessionid_ss')) {
+    throw new CatbusError('USAGE', 'cookie 里没有 sessionid', { hint: '在已登录 jimeng.jianying.com 的浏览器里复制完整的 Cookie 请求头' })
+  }
+  const account = ctx.account ?? 'default'
+  const existing = await readCredential(ctx.platform.id, ctx.endpoint, account).catch(() => null)
+  const credential = existing ?? freshCredential(ctx, 'cookie')
+  const previous = credential.scopes.web
+  credential.scopes.web = { cookies, tokens: {} }
+  const web = new Web({ ...ctx, account, credential })
+  let me: { id: string; name: string | null }
+  try {
+    me = await web.me()
+  } catch (err) {
+    if (previous) credential.scopes.web = previous
+    else delete credential.scopes.web
+    throw err
+  }
+  if (credential.user && credential.user.id !== me.id) {
+    throw new CatbusError('USAGE', `网页登录的是另一个即梦用户（${me.name ?? me.id}），账号 ${account} 是 ${credential.user.name ?? credential.user.id}`, {
+      hint: '用 -a <新名字> 导入，或在浏览器里换成同一个即梦账号',
+    })
+  }
+  return finishLogin(ctx, credential, credential.user ?? { id: me.id, name: me.name, url: null, avatar: null })
+}
+
 export async function authStatus(ctx: Ctx): Promise<AuthStatus> {
   const off: AuthStatus = { logged_in: false, user: null, method: null, expires_at: null }
-  if (!keyringOf(ctx.credential)) return off
+  if (!keyringOf(ctx.credential)) {
+    // 只导入了网页登录态的账号：校验网页登录态
+    const web = new Web(ctx)
+    if (!web.loggedIn) return off
+    try {
+      const me = await web.me()
+      return { logged_in: true, user: n.accountUser({ id: me.id, name: me.name, url: null, avatar: null }, null), method: ctx.credential.method, expires_at: null }
+    } catch {
+      return off
+    }
+  }
   await activate(ctx, ctx.credential)
   try {
     const user = await currentUser()
@@ -88,8 +135,12 @@ export async function authStatus(ctx: Ctx): Promise<AuthStatus> {
   }
 }
 
-/** `auth use` 的钩子：把要切换到的账号写进钥匙串。 */
+/** `auth use` 的钩子：把要切换到的账号写进钥匙串。只导入了网页登录态的账号没有 dreamina 登录态，只提示、不动钥匙串。 */
 export async function use(ctx: Ctx): Promise<void> {
+  if (!keyringOf(ctx.credential) && ctx.credential.scopes.web?.cookies.length) {
+    ctx.log.warn(`账号 ${ctx.credential.account} 只有即梦网页版的登录态，dreamina 仍是原来的账号`)
+    return
+  }
   await activate(ctx, ctx.credential)
 }
 

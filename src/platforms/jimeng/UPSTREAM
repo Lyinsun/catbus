@@ -5,4 +5,12 @@ commands:
   login: dreamina relogin --headless；dreamina login checklogin --device_code=<code> --poll=<秒>
   status: dreamina user_credit
   logout: dreamina logout
-note: 无上游开源仓库。catbus 只保存和切换 dreamina 的登录态，生成命令直接用 dreamina
+model3d（3D 生成，dreamina 1.4.22 没有 3D 命令）:
+  source: 即梦网页版前端 https://jimeng.jianying.com/ai-tool/generate?type=model3d（2026-12-20 读取，草稿协议 3.3.41）
+  auth: 网页登录 cookie（scopes.web）；请求头 appid=513695 appvr=5.8.0 pf=7 sign=md5("9e2c|<路径后7位>|7|5.8.0|<秒>||11ac")
+  oauth: dreamina 的 OAuth 会话（Bearer + 设备密钥 ECDSA 签名）调 /mweb/v1/aigc_draft/generate 返回 3018 permission denied，不能复用
+  catalog: POST /mweb/v1/model3d_generate/get_common_config
+  upload: POST /mweb/v1/get_upload_token {scene:2} → imagex ApplyImageUpload / upload/v1 / CommitImageUpload（AWS4，cn-north-1）
+  submit: POST /mweb/v1/aigc_draft/generate，draft_content 主组件 model3d_base_component，base_req {model mode material output_format geometry_quality texture_quality images[{image_uri view}]}
+  query: POST /mweb/v1/get_history_by_ids，结果 item_list[].model3d {file_url format extra_info.obj_assets[{path download_url}]}
+note: 无上游开源仓库。catbus 保存和切换 dreamina 的登录态，图片、视频生成直接用 dreamina；3D 生成走上面的网页版接口
