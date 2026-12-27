@@ -6,3 +6,10 @@ commands:
   status: dreamina user_credit
   logout: dreamina logout
 note: 无上游开源仓库。catbus 只保存和切换 dreamina 的登录态，生成命令直接用 dreamina
+
+canvas: dreamina-canvas 1.6.1 Windows amd64，离线核对 help、schema v2 与官方 skill 的 references/credits-and-hitl.md
+  https://jimeng.jianying.com/canvas-cli/install/1_6_1_636510180/payload.sha256
+  https://jimeng.jianying.com/canvas-cli/install/1_6_1_636510180/skill.tar.gz
+  auth status --profile <account>；model ls --type video --refresh；node create video --mode t2v
+  node show → node quote → node confirm --credit-ceiling → node run --submit-id；operation status <submitId>
+  未验证实际账号的模型目录或付费执行。网页 https://jimeng.jianying.com/ 展示 Kling 4.5，不硬编码其模型 ID。

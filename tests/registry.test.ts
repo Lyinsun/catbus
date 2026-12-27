@@ -78,7 +78,7 @@ describe('注册表', () => {
       x: ['article delete', 'article publish'],
       youtube: ['channel create'],
       '12306': ['route get', 'station search', 'ticket price', 'ticket search', 'transfer search'],
-      jimeng: [],
+      jimeng: ['kling draft', 'kling models', 'kling quote', 'kling status', 'kling submit'],
       maoyan: [],
       mteam: ['bonus get', 'bonus history', 'exam get', 'seed list', 'seed stats'],
       discord: [
@@ -108,7 +108,7 @@ describe('注册表', () => {
     expect([...confirm].sort()).toEqual([
       'bilibili draft delete', 'bilibili dynamic delete', 'bilibili item coin', 'bilibili item triple',
       'comment delete', 'discord channel delete', 'discord friend delete', 'discord guild leave', 'discord msg purge',
-      'discord reaction clear', 'discord reaction delete', 'folder delete', 'item delete', 'live send', 'msg delete', 'msg revoke', 'user update', 'x article delete',
+      'discord reaction clear', 'discord reaction delete', 'folder delete', 'item delete', 'jimeng kling draft', 'jimeng kling submit', 'live send', 'msg delete', 'msg revoke', 'user update', 'x article delete',
     ])
     const send = VOCAB['live send']!.confirm as (o: object) => boolean
     expect([send({}), send({ gift: 'g1' })]).toEqual([false, true])
