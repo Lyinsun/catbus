@@ -16,7 +16,7 @@
 | [X](x.md) | `x` | `twitter` | 推文 | **cookie** | 33（30 · 3） | 20 | [XApis](https://github.com/cv-cat/XApis) |
 | [YouTube](youtube.md) | `youtube` | `yt` | 视频 | **cookie**；读取命令可免登录 | 44（41 · 3） | 0 | 无（官方 InnerTube 接口） |
 | [12306 铁路](12306.md) | `12306` | — | 车次 | **免登录** | 8（8 · 0） | 0 | 无（官方公开接口） |
-| [即梦](jimeng.md) | `jimeng` | `dreamina` | 作品 | **浏览器授权**（只管 `dreamina` 的登录态，仅 macOS） | 5（5 · 0） | 0 | 无（即梦官方 CLI `dreamina`） |
+| [即梦](jimeng.md) | `jimeng` | `dreamina` | 作品 | **浏览器授权**（`dreamina` 仅 macOS，画布独立授权） | 10（10 · 0） | 0 | 无（即梦官方 CLI `dreamina`） |
 | [猫眼演出](maoyan.md) | `maoyan` | — | 演出项目 | **免登录** | 7（6 · 1） | 1 | 无（官方公开接口） |
 | [M-Team](mteam.md) | `mteam` | `mt` `m-team` `mantou` | 种子资源 | **API Key** | 11（10 · 1） | 0 | 无（官方 API） |
 | [Discord](discord.md) | `discord` | — | 消息 | **扫码** · 账密 · 凭证导入 | 38（37 · 1） | 0 | 本地 `discord-cli` |

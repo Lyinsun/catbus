@@ -8,12 +8,12 @@
 | 上游仓库 | 无（封装即梦官方 CLI `dreamina` 的登录态） |
 | 接口来源 | 记录在 [`src/platforms/jimeng/UPSTREAM`](../../src/platforms/jimeng/UPSTREAM) |
 | 端 | web ✓ · app ○ 规划中 · pc ○ 规划中 |
-| 命令（web） | 已实现 5 条（✓ 5 · ◐ 0），规划中 ○ 0 条 |
+| 命令（web） | 已实现 10 条（✓ 10 · ◐ 0），规划中 ○ 0 条 |
 | 系统 | 只支持 macOS；需要先装好 `dreamina`，`dreamina -h` 能运行 |
 
 即梦官方 CLI `dreamina` 能出图、出视频、查任务和积分，但同一时间只能登录一个账号，换账号要重新在浏览器里授权。catbus 给它补上多账号：每个账号登录一次，之后用 `auth use` 切换。
 
-**刻意边界**：catbus 不调用即梦的网页接口，也不注册生成、查询类命令。出图、出视频、查任务、查积分都直接运行 `dreamina`，用的是 catbus 当前账号的登录态。规范见 [AGENTS.md 5.6](../../AGENTS.md#56-代管外部-cli-的登录态)。
+**刻意边界**：catbus 不调用即梦的网页接口，画布可灵通过官方 `dreamina-canvas` 调用。普通任务仍直接运行 `dreamina`，用的是 catbus 当前账号的登录态。规范见 [AGENTS.md 5.6](../../AGENTS.md#56-代管外部-cli-的登录态)。
 
 ## 登录
 
@@ -53,6 +53,32 @@ dreamina text2image --prompt "一只橘猫" --resolution_type 2k   # 用 persona
 | `auth list` | ✓ | 本平台、本端的账号（由 core 提供）。 |
 | `auth use` | ✓ | 切换当前账号，同时把登录态写进钥匙串（由 core 提供，平台钩子写钥匙串）。 |
 | `auth logout` | ✓ | 删除本地凭证；钥匙串里正是这个账号时，同时运行 `dreamina logout`。 |
+| `kling models` | ✓ | 刷新视频目录，列出可灵模型 ID 和模式。 |
+| `kling draft <project> <model> <prompt>` | ✓ | 预演文生视频，确认并加 `--save` 才保存。 |
+| `kling quote <project> <model> <node>` | ✓ | 只读报价，返回 max_credits 和 draft_version。 |
+| `kling submit <project> <model> <node> <submit>` | ✓ | 重新报价，校验版本和上限，确认后执行一次。 |
+| `kling status <project> <submit>` | ✓ | 查询一次 operation 状态，不需要模型仍在目录。 |
+
+## 画布可灵
+
+[即梦官网](https://jimeng.jianying.com/)展示 Kling 4.5。网页展示不能证明当前账号已开通 CLI。另装官方 `dreamina-canvas` 1.6.1，并确认已有 Catbus 账号和同名画布 profile 均已授权。两者身份独立，使用前请在画布核实实际用户、项目和消费空间。Catbus 不迁移凭据、不发起画布登录，也不切换普通 CLI 的钥匙串。
+
+```bash
+catbus jimeng kling models -a work
+# PROJECT 为项目 UUID，MODEL 从上一步逐字复制，需有 t2v 模式
+catbus jimeng kling draft "$PROJECT" "$MODEL" "海边落日" -a work
+# 下行确认后写入草稿，不触发生成。也可使用已有的可灵视频节点
+catbus jimeng kling draft "$PROJECT" "$MODEL" "海边落日" -a work --save
+catbus jimeng kling quote "$PROJECT" "$MODEL" "$NODE" -a work
+# 仅演示参数校验。全局 --dry-run 不调用画布，不报价、不授权
+catbus jimeng kling submit "$PROJECT" "$MODEL" "$NODE" "$SUBMIT" -a work --draft-version "$VERSION" --ceiling "$LIMIT" --dry-run
+catbus jimeng kling status "$PROJECT" "$SUBMIT" -a work
+```
+
+- `available: false` 表示本次视频目录未找到可识别的可灵。登录缺失、过期目录或 CLI 异常会报错。不要改用 Seedance 或猜测 ID。
+- 保存草稿前的预演会在线刷新目录，然后让官方 CLI 本地校验。只对已保存节点报价。VERSION 取报价的 draft_version，LIMIT 是用户批准的整数积分上限，SUBMIT 是本次请求独有且须事先保存的 UUID。
+- **实际提交可能扣积分**。仅在用户批准后移除 `--dry-run` 并交互确认，非交互还需 `-y`。模型不符、报价变更超限或草稿版本变化都会停止。服务端上限约束金额，运行依据最新草稿，核对到运行之间无法原子锁定，期间请勿并发修改。结果不明时用原 UUID 查询，避免重复消费。
+- 仅输出所需业务字段。官方 CLI 的批准参数可能被本机有权限查看进程的用户看到，请在可信机器上使用。
 
 ## 已知限制
 

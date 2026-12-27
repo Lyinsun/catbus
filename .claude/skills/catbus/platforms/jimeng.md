@@ -6,17 +6,20 @@
 | `item` 是 | 作品 |
 | 登录 | 浏览器授权（`--method oauth`），只支持 macOS，需要先装好即梦官方 CLI `dreamina` |
 
-catbus 不调用即梦的网页接口，只保存和切换官方 CLI `dreamina` 的登录态。出图、出视频、查任务、查积分都直接用 `dreamina`。
+catbus 不调用即梦的网页接口，普通 CLI 和画布分别授权。画布使用与 Catbus 账号同名的 profile，先确认实际用户和付费空间。
 
 ## 能做
 
 - 登录一个即梦账号并保存在账号名下：`catbus jimeng auth login -a <名字>`。命令会在 stderr 打出授权链接，用户在已登录即梦的浏览器里打开并点「同意」。
 - 切换 `dreamina` 当前使用的账号：`catbus jimeng auth use <名字>`，之后直接运行 `dreamina ...` 就是这个账号。
 - 查看保存的账号、在线校验、登出：`catbus jimeng auth list`、`catbus jimeng auth status -a <名字>`、`catbus jimeng auth logout -a <名字>`。
+- `kling models` 刷新当前账号目录，找不到可灵时停止。用返回的完整 ID 执行 `kling draft`，默认预演，确认后加 `--save` 保存。
+- `kling quote` 查询已保存节点。仅经用户明确批准后才可 `kling submit`，需提供提交 UUID、`--draft-version` 和 `--ceiling`。结果不明时用原 UUID 查 `kling status`，不要重新提交。
+
 
 ## 做不到
 
-- 生成图片和视频、查任务结果：直接用 `dreamina`，catbus 没有对应命令。
+- 普通非画布生成任务仍直接用 `dreamina`。
 - 两个账号同时跑 `dreamina`：钥匙串里同一时间只有一个账号。
 - macOS 以外的系统。
 

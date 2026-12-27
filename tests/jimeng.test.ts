@@ -1,3 +1,4 @@
+import { canvas } from '../src/platforms/jimeng/web/kling.js'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +9,7 @@ import { bufferLogger, LogBuffer } from '../src/tui/logs.js'
 import { cli, useTempHome } from './helpers.js'
 import { KEYS, start } from './tui-harness.js'
 
-// 即梦只封装 dreamina 的登录态（AGENTS 5.6）。这里用内存里的「钥匙串」和假的 dreamina 代替真实环境。
+// dreamina 登录态测试（AGENTS 5.6）。这里用内存里的「钥匙串」和假的 dreamina 代替真实环境。
 
 /** dreamina 存进钥匙串的值：go-keyring-base64 + 登录态 JSON。gen 区分刷新前后的 token。 */
 const blob = (uid: string, gen = 0) =>
@@ -195,5 +196,123 @@ describe('jimeng：终端界面', () => {
     } finally {
       s.stop()
     }
+  })
+})
+
+describe('jimeng：画布可灵（离线 schema v2）', () => {
+  const project = 'e0702923-c288-463a-8561-d1063ac5a070'
+  const submit = '73cc2857-7f5b-49d1-86fd-d46d016ec1ff'
+  const model = 'kling-fixture'
+  const nodeId = 'node_1'
+  const args = [project, model, nodeId]
+  const run = [...args, submit, '--ceiling', '8', '--draft-version', '3']
+  const invoke = (...parts: string[]) => cli('jimeng', 'kling', ...parts, '-a', 'b')
+  let seen: string[][]
+  let replies: Record<string, unknown>
+  beforeEach(async () => {
+    await login('a', '1001')
+    await login('b', '1002')
+    seen = []
+    const node = { type: 'video', nodeId, generation: { model } }
+    replies = {
+      'auth status': { loggedIn: true, profile: 'b', region: 'cn' },
+      'model ls': { items: [{ type: 'video', model, modes: [{ name: 't2v' }] }] },
+      'node create': { node },
+      'node show': { draftVersion: 3, nodes: [{ nodeId, node }] },
+      'node quote': { draftVersion: 3, totalMaxCredits: 8, items: [{ nodeId, maxCredits: 8 }] },
+      'node confirm': { creditCeiling: 8, creditConfirmationToken: 'fixture-grant' },
+      'node run': { items: [{ nodeId, submitId: submit, state: 'accepted' }] },
+      'operation status': { state: 'completed', private: 'ignored' },
+    }
+    vi.spyOn(canvas, 'call').mockImplementation(async (argv) => {
+      expect(argv.slice(0, 5)).toEqual(['--profile', 'b', '--format', 'json', '--non-interactive'])
+      const cmd = argv.slice(5)
+      seen.push(cmd)
+      const data = replies[cmd.slice(0, 2).join(' ')]
+      return { schemaVersion: '2', ok: true, data }
+    })
+  })
+
+  it('刷新目录，隔离 profile，不切换 OAuth', async () => {
+    const before = keyring
+    expect((await invoke('models')).env.data).toMatchObject({ available: true, models: [{ model }] })
+    expect(seen[1]).toEqual(['model', 'ls', '--type', 'video', '--refresh'])
+    expect(keyring).toBe(before)
+  })
+
+  it('授权错配时停止', async () => {
+    replies['auth status'] = { loggedIn: true, profile: 'a', region: 'cn' }
+    expect((await invoke('models')).code).toBe(3)
+    expect(seen).toHaveLength(1)
+  })
+
+  it('仅别名、其他类型、其他模型和过期目录均不能运行', async () => {
+    replies['model ls'] = { items: [
+      { type: 'video', model: 'seedance', aliases: ['Kling'], modes: [{ name: 't2v' }] },
+      { type: 'image', model, modes: [{ name: 't2v' }] },
+    ] }
+    expect((await invoke('models')).env.data).toEqual({ available: false, models: [] })
+    expect((await invoke('submit', ...run, '-y')).code).toBe(2)
+    replies['model ls'] = { items: [], staleFetchedAt: 'yesterday' }
+    expect((await invoke('models')).code).toBe(7)
+    expect(seen.some((a) => a[0] === 'node')).toBe(false)
+  })
+
+  it('默认只预演，保存也不运行', async () => {
+    expect((await invoke('draft', project, model, '海边')).code).toBe(0)
+    expect(seen.at(-1)).toContain('--dry-run')
+    expect((await invoke('draft', project, model, '海边', '--save', '-y')).env.data.node_id).toBe(nodeId)
+    expect(seen.at(-1)).not.toContain('--dry-run')
+    expect(seen.flat()).not.toContain('--run')
+  })
+
+  it('报价不授权，提交需要确认，干跑不调用子进程', async () => {
+    expect((await invoke('submit', ...run, '--dry-run')).env.data.confirm).toBe(true)
+    expect((await invoke('submit', ...run)).code).toBe(2)
+    expect(seen).toHaveLength(0)
+    expect((await invoke('quote', ...args)).env.data).toEqual({ max_credits: 8, draft_version: 3 })
+    expect(seen.at(-1)?.[1]).toBe('quote')
+  })
+
+  it('拒绝超额、过期版本和节点模型不符', async () => {
+    expect((await invoke('submit', ...run.map((x) => x === '8' ? '7' : x), '-y')).code).toBe(2)
+    expect((await invoke('submit', ...run.map((x) => x === '3' ? '2' : x), '-y')).code).toBe(2)
+    replies['node show'] = { draftVersion: 3, nodes: [{ nodeId, node: { nodeId, type: 'video', generation: { model: 'seedance' } } }] }
+    expect((await invoke('submit', ...run, '-y')).code).toBe(2)
+    expect(seen.flat()).not.toContain('confirm')
+  })
+
+  it('拒绝模糊 ID、多节点选择和不完整报价', async () => {
+    expect((await invoke('quote', project, 'kling', nodeId)).code).toBe(2)
+    expect((await invoke('quote', project, model, 'node_1,node_2')).code).toBe(2)
+    replies['node quote'] = { draftVersion: 3, totalMaxCredits: 0, items: [{ nodeId, error: {} }] }
+    expect((await invoke('submit', ...run, '-y')).code).toBe(7)
+    expect(seen.flat()).not.toContain('confirm')
+  })
+
+  it('批准后再次读取，发现草稿改变就不运行', async () => {
+    const first = replies['node show'] as object
+    let reads = 0
+    Object.defineProperty(replies, 'node show', { get: () => ++reads === 1 ? first : { ...first, draftVersion: 4 } })
+    expect((await invoke('submit', ...run, '-y')).code).toBe(2)
+    expect(seen.flat()).toContain('confirm')
+    expect(seen.flat()).not.toContain('run')
+  })
+
+  it('在批准上限内仅提交一次，输出不含批准凭据', async () => {
+    const r = await invoke('submit', ...run, '-y')
+    expect(r.env.data).toEqual({ submit_id: submit, state: 'accepted' })
+    expect(seen.map((a) => a[1])).toEqual(['status', 'ls', 'show', 'quote', 'confirm', 'show', 'run'])
+    expect(seen.at(-1)).toContain(submit)
+    expect(r.stdout + r.stderr).not.toContain('fixture-grant')
+  })
+
+  it('受理结果未知时不重试，查询无需重新发现模型', async () => {
+    replies['node run'] = {}
+    expect((await invoke('submit', ...run, '-y')).code).toBe(7)
+    expect(seen.filter((a) => a[1] === 'run')).toHaveLength(1)
+    seen = []
+    expect((await invoke('status', project, submit)).env.data).toEqual({ state: 'completed' })
+    expect(seen).toEqual([['auth', 'status'], ['operation', 'status', submit, '--project-id', project]])
   })
 })
