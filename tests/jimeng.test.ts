@@ -258,6 +258,31 @@ describe('jimeng：画布可灵（离线 schema v2）', () => {
     expect(seen.some((a) => a[0] === 'node')).toBe(false)
   })
 
+  it('未授权时不刷新目录，也不启动生成', async () => {
+    replies['auth status'] = { loggedIn: false, profile: 'b', region: 'cn' }
+    const result = await invoke('submit', ...run, '-y')
+    expect(result.code).toBe(3)
+    expect(result.stdout + result.stderr).toContain('可灵暂不可用')
+    expect(seen).toEqual([['auth', 'status']])
+  })
+
+  it('目录无可用模式、ID 重复或名称冲突时明确不可用', async () => {
+    const entry = { type: 'video', model, modes: [{ name: 't2v' }] }
+    for (const items of [[], [entry, entry], [{ ...entry, modes: [] }], [{ ...entry, displayName: 'Other' }],
+      [{ ...entry, model: 'seedance', displayName: 'Kling 4.5' }]]) {
+      replies['model ls'] = { items }
+      expect((await invoke('models')).env.data).toEqual({ available: false, models: [] })
+      expect((await invoke('submit', ...run, '-y')).code).toBe(2)
+    }
+    expect(seen.some((a) => a[0] === 'node')).toBe(false)
+  })
+
+  it('仅支持其他模式时不预演文生视频，也不回退', async () => {
+    replies['model ls'] = { items: [{ type: 'video', model, modes: [{ name: 'm2v' }] }] }
+    expect((await invoke('draft', project, model, '海边')).code).toBe(2)
+    expect(seen.some((a) => a[0] === 'node')).toBe(false)
+  })
+
   it('默认只预演，保存也不运行', async () => {
     expect((await invoke('draft', project, model, '海边')).code).toBe(0)
     expect(seen.at(-1)).toContain('--dry-run')

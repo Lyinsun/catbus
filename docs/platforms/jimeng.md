@@ -75,7 +75,7 @@ catbus jimeng kling submit "$PROJECT" "$MODEL" "$NODE" "$SUBMIT" -a work --draft
 catbus jimeng kling status "$PROJECT" "$SUBMIT" -a work
 ```
 
-- `available: false` 表示本次视频目录未找到可识别的可灵。登录缺失、过期目录或 CLI 异常会报错。不要改用 Seedance 或猜测 ID。
+- `available: false` 表示本次视频目录未找到可识别的可灵。仅接受唯一的视频模型 ID，显示名存在时须明确标识 Kling 或可灵，且至少有一个模式。仅别名命中、名称冲突和重复 ID 均不算可用。登录缺失、过期目录或 CLI 异常会报错。不要改用 Seedance 或猜测 ID。
 - 保存草稿前的预演会在线刷新目录，然后让官方 CLI 本地校验。只对已保存节点报价。VERSION 取报价的 draft_version，LIMIT 是用户批准的整数积分上限，SUBMIT 是本次请求独有且须事先保存的 UUID。
 - **实际提交可能扣积分**。仅在用户批准后移除 `--dry-run` 并交互确认，非交互还需 `-y`。模型不符、报价变更超限或草稿版本变化都会停止。服务端上限约束金额，运行依据最新草稿，核对到运行之间无法原子锁定，期间请勿并发修改。结果不明时用原 UUID 查询，避免重复消费。
 - 仅输出所需业务字段。官方 CLI 的批准参数可能被本机有权限查看进程的用户看到，请在可信机器上使用。

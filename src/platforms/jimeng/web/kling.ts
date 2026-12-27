@@ -38,7 +38,7 @@ async function session(ctx: Ctx) {
   }
   const auth = await call('auth', 'status')
   if (auth.loggedIn !== true || auth.profile !== profile || auth.region !== 'cn') {
-    throw new CatbusError('AUTH_REQUIRED', '请检查与 Catbus 账号同名的即梦画布 profile 授权')
+    throw new CatbusError('AUTH_REQUIRED', '可灵暂不可用：请检查与 Catbus 账号同名的即梦画布 profile 授权')
   }
   return call
 }
@@ -52,10 +52,22 @@ const brand = /^(?:kling|可灵)(?=$|[\s._-]|\d|v\d)/i
 async function discover(ctx: Ctx) {
   const call = await session(ctx)
   const data = await call('model', 'ls', '--type', 'video', '--refresh')
-  if (data.staleFetchedAt != null) throw new CatbusError('UPSTREAM', '画布只返回了过期模型目录')
+  if (data.staleFetchedAt != null) throw new CatbusError('UPSTREAM', '可灵暂不可用：画布仅返回了过期模型目录')
   const items = checked(z.array(video), data.items)
-  const models = items.filter((m) => m.type === 'video' && m.modes.length > 0 && id.safeParse(m.model).success &&
-    (brand.test(m.model) || brand.test(m.displayName ?? '')) && !/seedance|豆包/i.test(m.model + ' ' + m.displayName))
+  // The CLI resolves aliases too. Only forward an unambiguous canonical video ID.
+  const ids = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const item of items) {
+    if (ids.has(item.model)) duplicates.add(item.model)
+    ids.add(item.model)
+  }
+  const models = items.filter((m) => {
+    if (m.type !== 'video' || duplicates.has(m.model) || !id.safeParse(m.model).success) return false
+    if (!m.modes.some((mode) => mode.name.trim())) return false
+    const name = m.displayName?.trim()
+    if (name && !brand.test(name)) return false
+    return brand.test(name || m.model) && !/seedance|豆包/i.test(m.model + ' ' + (name ?? ''))
+  })
   return { call, models }
 }
 
